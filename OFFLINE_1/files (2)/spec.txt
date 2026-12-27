@@ -1,0 +1,192 @@
+CSE 406
+Cyber Security Sessional
+January 2026
+Assignment 01
+The goal of this assignment is to implement a cryptosystem that uses a symmetric key for
+encryption and decryption. The symmetric key is securely shared between the two parties using
+the Diffie–Hellman key exchange method over a finite field.
+You are not required to derive the underlying finite-field (Galois field) mathematics from scratch.
+For the AES task, the field-arithmetic building blocks are provided to you in aes
+helpers.py
+(see Task 1). The key exchange uses ordinary modular arithmetic, so the only “hard” opera
+tion you need is fast modular exponentiation. Concentrate your effort on the structure of the
+algorithms and on getting the core ideas right.
+Overview of the cryptosystem
+As shown in the figure, the sender and receiver first agree on a shared secret key using Diffie
+Hellman. The sender uses this key to encrypt the plaintext with AES. The AES ciphertext is
+then sent over any communication channel. Finally, the receiver uses the same shared key to
+perform AES decryption of the ciphertext.
+Public parameters
+P, g
+Plain text
+Alice’s secret Ka
+AES (encrypt)
+Cipher text
+Shared secret key
+s =gKaKb mod P
+Bob’s secret Kb
+channel
+Overview of AES
+Plain text
+AES (decrypt)
+Cipher text
+The Advanced Encryption Standard (AES) is a popular and widely adopted symmetric-key
+encryption algorithm. AES uses repeated cycles, or “rounds.” There are 10, 12, or 14 rounds
+for keys of 128, 192, and 256 bits, respectively. In this assignment you will implement
+AES-128 (10 rounds).
+Each round of the algorithm consists of four steps:
+1. subBytes: For each byte in the state, use its value as an index into a fixed 256-element
+lookup table and replace it with the stored value. The table (Sbox) and its inverse
+(InvSbox) are provided in aes
+helpers.py.
+1
+2. shiftRows: Let Ri denote the i-th row of the state (4 × 4 matrix). For encryption,
+circularly shift R0 left by 0 bytes, R1 by 1, R2 by 2, and R3 by 3 bytes. Shift right for
+decryption. The byte values themselves are unchanged.
+3. mixColumns: Replace each column of the state by its product with a fixed 4×4 matrix
+over the Galois field GF(28). You do not need to implement the field arithmetic.
+Use the provided gf
+mult(a, b) together with the Mixer / InvMixer matrices from
+aes
+helpers.py.
+4. addRoundKey: XOR the state with the 128-bit round key derived from the original key
+Kbythe key-expansion (key-schedule) process. The round constants (Rcon) are provided.
+The final round omits the mixColumns step. Decryption applies the inverse steps in the appro
+priate order. Refer to the AES diagram below for a visual overview of the algorithm.
+Figure 1: Overview of the AES algorithm.
+What is provided to you. The file aes
+so you can focus on the cipher structure:
+helpers.py contains all the finite-field machinery
+2
+from aes_helpers import Sbox, InvSbox, Rcon, Mixer, InvMixer, gf_mult
+# Example: one entry of a mixColumns output column
+# out0 = gf_mult(Mixer[0][0], c0) ^ gf_mult(Mixer[0][1], c1) ^ ...
+You must still implement subBytes, shiftRows, mixColumns (using the helper), addRoundKey,
+the key schedule, the two modes of operation, and padding yourself.
+Overview of Diffie–Hellman key exchange
+Diffie–Hellman lets two parties agree on a shared secret over a public channel. It relies on the
+difficulty of the discrete logarithm problem: given gx mod P it is hard to recover x.
+1. The two parties publicly agree on a large prime modulus P and a base (generator) g with
+1 <g <P.
+2. Alice chooses a secret random number Ka and computes A = gKa mod P, then sends A
+to Bob.
+3. Bob chooses a secret random number Kb and computes B = gKb mod P, then sends B
+to Alice.
+4. Alice computes s = BKa mod P.
+5. Bob computes s = AKb mod P.
+Both values equal gKaKb mod P, so they are identical — this is the shared secret. We use it
+as the AES key. Because AES keys must be 128, 192, or 256 bits, we take the bit length k as a
+parameter. The modulus P must be at least k bits long, and we keep Ka and Kb at least k bits
+long as well. Derive the k-bit AES key from s (for example, take the low k bits of s, or hash s
+and truncate — state which approach you use).
+Tasks
+Task 1: Independent Implementation of (128-bit) AES
+[40]
+1. The encryption key is provided by the user as an ASCII string of 16 characters (128 bits).
+Your program should also handle keys of other lengths (you may pad or truncate
+— you must justify your approach during evaluation). Implement the key-scheduling
+algorithm.
+2. Implement both ECB and CBC modes, each with the PKCS#7 padding scheme
+for text input:
+(a) ECB: encrypt each 128-bit block independently.
+(b) CBC: XOR each plaintext block with the previous ciphertext block before encryp
+tion; use a randomly generated Initialization Vector (IV) for the first block.
+3. Encryption: split the plaintext into 128-bit blocks and encrypt. If the last block is short,
+complete it with the padding scheme above.
+3
+4.Decryption: decrypt theblocks, removethepadding, andconfirmthat therecovered
+textmatchestheoriginal—forbothmodes.
+5.Reporttime-relatedperformance(key-schedule,encryption,anddecryptiontime)in
+youroutput.
+N.B.
+1. ForCBC,theciphertextoutputistheconcatenationoftherandomlygeneratedIV(first
+16bytes)followedbytheactualciphertext.YourIVwilldifferoneachrun.
+2. ForECB,noIVisused—thisisintentional,andyouwillseewhyinthebonustask.
+3. Executiontimewillvarywithyourimplementation.
+4.Your outputmust clearly label themode (ECB/CBC) andshowthekey, plaintext,
+ciphertext, andrecoveredplaintext inbothASCII andHEX.Avoidprintingexcessive
+extratext.
+Task2: IndependentImplementationofDiffie–Hellman [25]
+1.GeneratethepublicparametersPandg.
+(a)GeneratearandomprimePwhosebit lengthmatches thechosenkeysizek(128,
+192, or256). Youmayrepeatedlygeneratearandomoddk-bitnumberandtest
+whetheritisprimeusingtheMiller–Rabinprimalitytest,untilasuitableprimeP
+isfound.
+(b)OnceasuitableprimeP is found, chooseacandidategeneratorgwith1<g<P
+suchthatg(P−1)/r ̸≡1(modP)foreveryprimefactorrofP−1.
+(c)Youmayuseafixedrandomseedsothatyouroutput isreproducible.
+2.GenerateprivateandpublicvaluesforAliceandBob.
+(a)ChooseasecretrandomKa(≥kbits)andcomputeA=gKamod P.
+(b)ChooseasecretrandomKb (≥kbits)andcomputeB=gKbmod P.
+3. Computethesharedsecrets=BKamod P=AKbmod Pandverifybothsidesagree.
+4.YoumayusePythonpackages forprimeandrandomnumbergenerationonly.
+(Python’sbuilt-inpow(base,exp,mod)forfastmodularexponentiationisallowedand
+encouraged.)
+5.Reporttime-relatedperformanceintheformatbelow.Takeanaverageofatleast5trials.
+k Computationtimefor
+A B sharedkeys
+128
+192
+256
+4
+Task 3: Implementation of the Whole Cryptosystem
+[20]
+Demonstrate the sender and receiver using TCP socket programming. Suppose ALICE is
+the sender and BOB is the receiver. They first agree on a shared secret key: ALICE sends
+P, g, and A = gKa mod P to BOB. BOB replies with B = gKb mod P. Both compute the
+shared secret, store it, and signal that they are ready for transmission. ALICE then sends the
+AES-encrypted ciphertext (CT) to BOB over the socket, and BOB decrypts it using the shared
+secret key.
+Bonus Tasks
+1. ECB vs. CBC on an image. Encrypt the same image with both ECB and CBC
+modes and display the two encrypted results side by side (treat the raw pixel bytes as
+the plaintext; keep any header bytes intact so the result is viewable). You should observe
+that the ECB ciphertext still reveals the outline of the original image, while the CBC
+ciphertext looks like random noise. Briefly explain in your report why. You should use a
+small image (for example, 64x64 pixels) so that the output is manageable.
+[5]
+2. Other file types. Extend AES to encrypt/decrypt arbitrary files (image, PDF, etc.)
+with proper padding, and transfer them over the socket in Task 3. Encrypting/decrypting
+files alone earns partial credit.
+[5]
+3. Larger keys. Generalize your AES implementation to support 192- and 256-bit keys. [5]
+Breakdown of Marks
+Task
+Marks
+Independent Implementation of AES (ECB + CBC, PKCS#7
+padding)
+Independent Implementation of Diffie–Hellman key exchange
+Implementation of the whole cryptosystem using sockets
+Viva
+Correct Submission
+40
+25
+20
+10
+5
+Bonus: ECB vs. CBC image comparison
+Bonus: AES with other file types
+Bonus: AES with 192- and 256-bit keys
+5
+5
+5
+Submission Guidelines
+1. Create a directory named by your seven-digit student ID <2005XXX>.
+2. Rename the source file to your student ID <2005XXX.py>. If you have multiple files, use
+<2005XXX
+aes.py>, <2005XXX
+not include the provided aes
+— import it as given.
+dh.py>, etc. Place them in the directory from step 1. Do
+helpers.py in a way that overwrites the evaluator’s copy
+3. Zip the directory and name it <2005XXX.zip>.
+4. Submit the zip file only.
+5
+N.B. You may need importlib to import files with a numeric prefix.
+Deadline
+The deadline for submission is 11:59 PM on 3 July 2026.
+Plagiarism
+You can easily find implementations of AES and Diffie–Hellman on the Internet. Do not copy
+from any web source, friend, or senior. Anyone involved in such activity will be penalized by
+−100% of the total marks.
+6
